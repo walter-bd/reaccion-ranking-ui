@@ -131,7 +131,6 @@ export function RankingPage() {
           <span className="pill">
             Actualizado {metadata ? formatDate(metadata.lastUpdated) : 'cargando...'}
           </span>
-          <span className="pill">Fórmula {metadata?.formulaVersion ?? '...'}</span>
         </div>
       </section>
 
