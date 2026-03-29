@@ -4,6 +4,7 @@ import type {
   ContratoListItem,
   EscuelaRiesgo,
   IppResponse,
+  IntendentePeriodo,
   Metadata,
   MunicipioKpis,
   MunicipioListItem,
@@ -61,6 +62,10 @@ export const api = {
   getEscuelasRiesgo: (municipioId: number, year: number) =>
     requestJson<EscuelaRiesgo[]>(
       `/ranking-foco/municipios/${municipioId}/escuelas-riesgo?anio=${year}`,
+    ),
+  getMunicipioIntendentes: (municipioId: number) =>
+    requestJson<IntendentePeriodo[]>(
+      `/ranking-foco/municipios/${municipioId}/intendentes`,
     ),
   getContratos: (municipioId: number, year: number) =>
     requestJson<ContratoListItem[]>(

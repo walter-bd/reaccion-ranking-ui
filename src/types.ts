@@ -49,6 +49,21 @@ export type MunicipioResumen = {
   lastUpdated: string
 }
 
+export type IntendentePeriodo = {
+  municipioId: number
+  municipioNombre: string
+  intendenteId: number
+  nombreCompleto: string
+  partido?: string
+  tipoMandato?: string
+  anioInicio: number
+  anioFin: number
+  periodoRaw: string
+  nota?: string
+  esActual?: boolean
+  lastUpdated: string
+}
+
 export type MunicipioKpis = {
   municipioId: number
   nombre: string

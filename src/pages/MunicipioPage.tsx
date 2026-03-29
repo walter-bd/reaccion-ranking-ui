@@ -16,6 +16,7 @@ import type {
   ContratoListItem,
   EscuelaRiesgo,
   IppResponse,
+  IntendentePeriodo,
   MunicipioKpis,
   MunicipioListItem,
   MunicipioResumen,
@@ -32,6 +33,8 @@ type DetailState = {
   saldos: SaldoAcumulado
   trazabilidad: Trazabilidad
   riesgos: EscuelaRiesgo[]
+  intendentes: IntendentePeriodo[]
+  intendentesUnavailable: boolean
   contratos: ContratoListItem[]
   pcpYear: number
   ippYear: number
@@ -131,7 +134,7 @@ export function MunicipioPage() {
 
     async function loadDetail() {
       try {
-        const [resumen, kpis, pcp, ipp, saldos, trazabilidad, riesgos, contratos] =
+        const [resumen, kpis, pcp, ipp, saldos, trazabilidad, riesgos, intendentesResult, contratos] =
           await Promise.all([
             api.getMunicipioResumen(municipioId, currentYear),
             api.getMunicipioKpis(municipioId, currentYear),
@@ -140,6 +143,10 @@ export function MunicipioPage() {
             api.getMunicipioSaldos(municipioId),
             api.getMunicipioTrazabilidad(municipioId),
             api.getEscuelasRiesgo(municipioId, riskYear),
+            api
+              .getMunicipioIntendentes(municipioId)
+              .then((intendentes) => ({ intendentes, failed: false }))
+              .catch(() => ({ intendentes: [], failed: true })),
             api.getContratos(municipioId, currentYear),
           ])
 
@@ -152,6 +159,8 @@ export function MunicipioPage() {
             saldos,
             trazabilidad,
             riesgos,
+            intendentes: intendentesResult.intendentes,
+            intendentesUnavailable: intendentesResult.failed,
             contratos,
             pcpYear,
             ippYear,
@@ -236,6 +245,8 @@ export function MunicipioPage() {
     saldos,
     trazabilidad,
     riesgos,
+    intendentes,
+    intendentesUnavailable,
     contratos,
     pcpYear,
     ippYear,
@@ -244,6 +255,15 @@ export function MunicipioPage() {
 
   const pcpTone = getTone(pcp.puntajePcp)
   const manualReviewCount = contratos.filter((item) => item.requiresManualReview).length
+  const periodoSeleccionado = intendentes.find(
+    (item) => selectedYear >= item.anioInicio && selectedYear <= item.anioFin,
+  )
+  const intendenciaEncabezado = periodoSeleccionado ?? {
+    nombreCompleto: resumen.intendenteActual,
+    partido: resumen.intendentePartido,
+    tipoMandato: resumen.intendenteTipoMandato,
+    nota: resumen.intendenteNota,
+  }
 
   return (
     <>
@@ -284,15 +304,22 @@ export function MunicipioPage() {
             <div>
               <h2 className="summary-head__title">{resumen.nombre}</h2>
               <div className="summary-head__meta">
-                {resumen.intendenteActual ? (
+                {intendenciaEncabezado.nombreCompleto ? (
                   <>
-                    <strong>Intendente actual:</strong> {resumen.intendenteActual}
-                    {resumen.intendentePartido ? ` · ${resumen.intendentePartido}` : ''}
-                    {resumen.intendenteTipoMandato ? ` · ${resumen.intendenteTipoMandato}` : ''}
+                    <strong>Intendencia del período {selectedYear}:</strong>{' '}
+                    {intendenciaEncabezado.nombreCompleto}
+                    {intendenciaEncabezado.partido ? ` · ${intendenciaEncabezado.partido}` : ''}
+                    {intendenciaEncabezado.tipoMandato
+                      ? ` · ${intendenciaEncabezado.tipoMandato}`
+                      : ''}
                     <br />
                   </>
                 ) : null}
-                {resumen.intendenteNota ? <>{resumen.intendenteNota}</> : 'Sin nota adicional'}
+                {intendenciaEncabezado.nota ? (
+                  <span className="summary-head__note">{intendenciaEncabezado.nota}</span>
+                ) : (
+                  'Sin nota adicional'
+                )}
               </div>
             </div>
 
@@ -448,6 +475,48 @@ export function MunicipioPage() {
                 <span className="detail-card__key">Contratos a revisión manual</span>
                 <span className="detail-card__value">{manualReviewCount}</span>
               </div>
+            </article>
+
+            <article className="detail-card panel">
+              <h3>Historial de intendentes</h3>
+              {intendentes.length > 0 ? (
+                <div className="timeline">
+                  {intendentes.map((item) => {
+                    const cubreAnio = selectedYear >= item.anioInicio && selectedYear <= item.anioFin
+                    const timelineClass = [
+                      'timeline__item',
+                      cubreAnio ? 'timeline__item--selected' : '',
+                      item.esActual ? 'timeline__item--current' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+
+                    return (
+                      <div className={timelineClass} key={`${item.intendenteId}-${item.periodoRaw}`}>
+                        <div className="timeline__period">{item.periodoRaw}</div>
+                        <div className="timeline__body">
+                          <div className="timeline__title">{item.nombreCompleto}</div>
+                          <div className="timeline__meta">
+                            {item.partido ? item.partido : 'Partido no informado'}
+                            {item.tipoMandato ? ` · ${item.tipoMandato}` : ''}
+                          </div>
+                          {item.nota ? <div className="timeline__note">{item.nota}</div> : null}
+                          <div className="timeline__chips">
+                            {cubreAnio ? <span className="chip chip--blue">Año en vista</span> : null}
+                            {item.esActual ? <span className="chip chip--green">Actual</span> : null}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : intendentesUnavailable ? (
+                <div className="empty-state">
+                  No se pudo cargar el historial de intendentes. El resto de la ficha sigue disponible.
+                </div>
+              ) : (
+                <div className="empty-state">No hay historial de intendentes cargado para este municipio.</div>
+              )}
             </article>
           </div>
         </div>
